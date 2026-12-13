@@ -1,0 +1,10 @@
+{
+  "name": "natraj-adventure-telegram-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Natraj Adventure Telegram Mini App starter (game points only; no token integration)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "express": "^4.21.2" },
+  "engines": { "node": ">=18" }
+}
