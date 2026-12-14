@@ -11,6 +11,15 @@ const BOT_TOKEN = process.env.BOT_TOKEN || "";
 const SUPABASE_URL = process.env.SUPABASE_URL || "";
 const SUPABASE_SECRET_KEY = process.env.SUPABASE_SECRET_KEY || "";
 
+const GAME_URL =
+  process.env.GAME_URL ||
+  process.env.RENDER_EXTERNAL_URL ||
+  "https://natraj-adventurex.onrender.com";
+
+const WEBHOOK_SECRET =
+  process.env.TELEGRAM_WEBHOOK_SECRET ||
+  crypto.randomBytes(32).toString("hex");
+
 if (!BOT_TOKEN || !SUPABASE_URL || !SUPABASE_SECRET_KEY) {
   throw new Error("Missing BOT_TOKEN or Supabase environment variables");
 }
@@ -19,6 +28,82 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY);
 
 app.use(express.json({ limit: "30kb" }));
 app.use(express.static(path.join(__dirname, "public")));
+
+async function telegram(method, body) {
+  const response = await fetch(
+    `https://api.telegram.org/bot${BOT_TOKEN}/${method}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }
+  );
+
+  const result = await response.json();
+
+  if (!result.ok) {
+    throw new Error(result.description || "Telegram API error");
+  }
+
+  return result;
+}
+
+// Telegram webhook
+app.post("/telegram-webhook", async (req, res) => {
+  if (
+    req.headers["x-telegram-bot-api-secret-token"] !== WEBHOOK_SECRET
+  ) {
+    return res.sendStatus(401);
+  }
+
+  res.sendStatus(200);
+
+  try {
+    const message = req.body.message;
+    if (!message || !message.text) return;
+
+    const text = message.text.trim();
+
+    if (/^\/start(?:@\w+)?(?:\s|$)/i.test(text)) {
+      await telegram("sendMessage", {
+        chat_id: message.chat.id,
+        text:
+          "🚀 Welcome to NATRAJ ADVENTURE!\n\n" +
+          "⛏️ Mine Coins\n" +
+          "🎁 Collect Daily Rewards\n" +
+          "🏆 Compete on the Leaderboard\n\n" +
+          "Ready to play?",
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: "🎮 PLAY NATRAJ ADVENTURE",
+                web_app: { url: GAME_URL }
+              }
+            ]
+          ]
+        }
+      });
+    }
+  } catch (error) {
+    console.error("TELEGRAM WEBHOOK ERROR:", error.message);
+  }
+});
+
+async function setupTelegramWebhook() {
+  const webhookUrl = `${GAME_URL.replace(/\/$/, "")}/telegram-webhook`;
+
+  try {
+    await telegram("setWebhook", {
+      url: webhookUrl,
+      secret_token: WEBHOOK_SECRET
+    });
+
+    console.log("Telegram webhook successfully configured");
+  } catch (error) {
+    console.error("WEBHOOK SETUP ERROR:", error.message);
+  }
+}
 
 function verifyTelegramInitData(initData) {
   if (!initData || !BOT_TOKEN) return null;
@@ -89,10 +174,7 @@ async function getOrCreatePlayer(user) {
     .maybeSingle();
 
   if (error) throw error;
-
-  if (data) {
-    return data;
-  }
+  if (data) return data;
 
   const { data: created, error: insertError } = await supabase
     .from("players")
@@ -235,4 +317,5 @@ app.get("*", (req, res) => {
 
 app.listen(PORT, () => {
   console.log(`Natraj Adventure server running on port ${PORT}`);
+  setupTelegramWebhook();
 });
