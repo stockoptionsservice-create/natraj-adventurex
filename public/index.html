@@ -1,13 +1,73 @@
 
+function showError(error) {
+  document.getElementById("status").textContent = error.message;
+}
+
+function getLevel(coins) {
+  return Math.min(500, Math.floor(coins / 100) + 1);
+}
+
+async function loadGame() {
+  try {
+    if (!initData) {
+      throw new Error("Please open this game from your Telegram bot.");
+    }
+
+    const data = await api("/api/me");
+    const player = data.player;
+    const coins = Number(player.coins || 0);
+
+    document.getElementById("points").textContent = coins;
+    document.getElementById("level").textContent = getLevel(coins);
+    document.getElementById("status").textContent =
+      "Welcome, " + (player.first_name || "Player");
+
+  } catch (error) {
+    showError(error);
+  }
+
+  loadLeaderboard();
+}
+
+async function mine() {
+  try {
+    const data = await api("/api/mine", "POST");
+    const coins = Number(data.player.coins || 0);
+
+    document.getElementById("points").textContent = coins;
+    document.getElementById("level").textContent = getLevel(coins);
+    document.getElementById("status").textContent = "+10 points earned!";
+
+    loadLeaderboard();
+  } catch (error) {
+    showError(error);
+  }
+}
+
+async function daily() {
+  try {
+    const data = await api("/api/daily", "POST");
+    const coins = Number(data.player.coins || 0);
+
+    document.getElementById("points").textContent = coins;
+    document.getElementById("level").textContent = getLevel(coins);
+    document.getElementById("status").textContent =
+      "+100 daily points earned!";
+
+    loadLeaderboard();
+  } catch (error) {
+    showError(error);
+  }
+}
+
 async function loadLeaderboard() {
   try {
     const data = await api("/api/leaderboard");
-
-    const players = data.leaderboard || data.players || [];
+    const players = data.leaderboard || [];
 
     document.getElementById("leaderboard").innerHTML =
       players.map((p, i) =>
-        `<p>${p.rank || i + 1}. ${escapeHtml(p.first_name || p.name || "Player")} — ${p.coins ?? p.points ?? 0} points</p>`
+        `<p>${i + 1}. ${escapeHtml(p.first_name || "Player")} — ${Number(p.coins || 0)} points</p>`
       ).join("") || "No players yet";
 
   } catch (error) {
