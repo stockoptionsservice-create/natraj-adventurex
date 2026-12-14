@@ -1,151 +1,16 @@
 
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Natraj Adventure</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<style>
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #10152b;
-  color: white;
-  text-align: center;
-}
-.container {
-  padding: 25px 16px;
-}
-h1 { color: #ffd54a; }
-.card {
-  background: #202b4a;
-  padding: 22px;
-  margin: 15px auto;
-  border-radius: 18px;
-  max-width: 420px;
-}
-.points {
-  font-size: 36px;
-  color: #ffd54a;
-  font-weight: bold;
-}
-button {
-  width: 100%;
-  padding: 16px;
-  margin: 8px 0;
-  border: 0;
-  border-radius: 12px;
-  background: #ffc83d;
-  color: #171717;
-  font-size: 17px;
-  font-weight: bold;
-}
-button:disabled { opacity: .5; }
-#status { color: #ffb5b5; }
-</style>
-</head>
-<body>
-<div class="container">
-<h1>🚀 NATRAJ ADVENTURE</h1>
-<p>Mine • Earn • Level Up</p>
-
-<div class="card">
-<h3>YOUR POINTS</h3>
-<div class="points" id="points">0</div>
-<p>Level: <span id="level">1</span> / 500</p>
-</div>
-
-<div class="card">
-<h3>🎮 Adventure Game</h3>
-<button onclick="mine()">⛏️ START MINING (+10)</button>
-<button onclick="daily()">🎁 DAILY REWARD (+100)</button>
-<p id="status">Connecting...</p>
-</div>
-
-<div class="card">
-<h3>🏆 LEADERBOARD</h3>
-<div id="leaderboard">Loading...</div>
-</div>
-</div>
-
-<script>
-const tg = window.Telegram.WebApp;
-tg.ready();
-tg.expand();
-
-let initData = tg.initData || "";
-
-async function api(url, method = "GET") {
-  const response = await fetch(url, {
-    method,
-    headers: {
-      "Content-Type": "application/json",
-      "x-telegram-init-data": initData
-    }
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Request failed");
-  return data;
-}
-
-function showError(error) {
-  document.getElementById("status").textContent = error.message;
-}
-
-async function loadGame() {
-  try {
-    if (!initData) throw new Error("Please open this game from its Telegram bot.");
-    const data = await api("/api/me");
-    document.getElementById("points").textContent = data.player.points;
-    document.getElementById("level").textContent = data.player.level;
-    document.getElementById("status").textContent = "Welcome, " + data.player.name;
-    loadLeaderboard();
-  } catch (error) {
-    showError(error);
-  }
-}
-
-async function mine() {
-  try {
-    const data = await api("/api/mine", "POST");
-    document.getElementById("points").textContent = data.points;
-    document.getElementById("level").textContent = data.level;
-    document.getElementById("status").textContent = "+10 points earned!";
-    loadLeaderboard();
-  } catch (error) { showError(error); }
-}
-
-async function daily() {
-  try {
-    const data = await api("/api/daily", "POST");
-    document.getElementById("points").textContent = data.points;
-    document.getElementById("level").textContent = data.level;
-    document.getElementById("status").textContent = "+100 daily points earned!";
-    loadLeaderboard();
-  } catch (error) { showError(error); }
-}
-
 async function loadLeaderboard() {
   try {
     const data = await api("/api/leaderboard");
+
+    const players = data.leaderboard || data.players || [];
+
     document.getElementById("leaderboard").innerHTML =
-      data.players.map(p =>
-        `<p>${p.rank}. ${escapeHtml(p.name)} — ${p.points} points</p>`
+      players.map((p, i) =>
+        `<p>${p.rank || i + 1}. ${escapeHtml(p.first_name || p.name || "Player")} — ${p.coins ?? p.points ?? 0} points</p>`
       ).join("") || "No players yet";
+
   } catch (error) {
     document.getElementById("leaderboard").textContent = error.message;
   }
 }
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;",
-    '"':"&quot;", "'":"&#39;"
-  })[c]);
-}
-
-loadGame();
-</script>
-</body>
-</html>
